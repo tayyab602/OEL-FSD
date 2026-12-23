@@ -181,4 +181,8 @@ app.delete('/api/data/:collection/:id', requireUser, roles('admin'), async (req,
   await refFor(req.params.collection, req.params.id).delete(); res.status(204).end();
 });
 app.use((error, _req, res, _next) => { console.error('API request failed:', error?.code || error?.name || 'Error'); res.status(500).json({ error: 'The request could not be completed. Try again.' }); });
-app.listen(Number(process.env.PORT || 8787), () => console.log(`MediCare API listening on ${process.env.PORT || 8787}`));
+// Vercel imports this app as a serverless function. Locally it can still run as
+// the standalone Express server used by the Vite development proxy.
+if (!process.env.VERCEL) app.listen(Number(process.env.PORT || 8787), () => console.log(`MediCare API listening on ${process.env.PORT || 8787}`));
+
+export default app;

@@ -2,7 +2,7 @@
 
 1. Copy `server/.env.example` to `server/.env`, put the downloaded Admin SDK key file in `server/serviceAccount.json`, and fill in the project ID and exact frontend origins. Never put the service account JSON in `VITE_*` variables.
 2. Run `npm run seed:admin` once to create the configured administrator profile. Run `npm run list:accounts` to compare every Firebase Auth account with its Firestore role, or `npm run list:privileged` for only admin and doctor profiles. Review the output before changing account status.
-3. Run `npm run server` to start the API on port 8787. The Vite development server proxies `/api` to it. In production set `VITE_API_URL` to the API origin and configure `FRONTEND_ORIGINS` with the exact website origin.
+3. Run `npm run server` to start the API on port 8787. The Vite development server proxies `/api` to it. On Vercel, `api/[...path].js` serves this Express app as a serverless function, so same-origin `/api` requests work without `VITE_API_URL`. Configure the Vercel server environment variables `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` (the full service account JSON), and `FRONTEND_ORIGINS` with the exact production website origin, then redeploy.
 4. Publish the root `firestore.rules` in Firebase Console → Firestore Database → Rules. Every browser read and write is denied; the API uses the Admin SDK.
 
 The admin seed is the only way to create an administrator. Public registration always creates a patient. Doctors are created by an authenticated admin through `POST /api/data/users`; other roles are rejected.
