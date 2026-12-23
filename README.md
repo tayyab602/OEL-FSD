@@ -10,7 +10,7 @@ A compact React + Vite clinic appointment demo using Firebase Authentication and
 4. Run `npm run dev` and open the URL Vite prints (normally `http://localhost:5173`).
 5. Create an account, then book an appointment. Appointments are stored in the Firestore `appointments` collection.
 
-Firebase web settings live in `client/.env` and are read by Vite from the root project. This web API key identifies the Firebase project; it is not an admin credential. Do not add a service account private key to client code.
+Firebase web settings live in the root `.env` file, which Vite reads automatically. Use `.env.example` for the required variable names. This web API key identifies the Firebase project; it is not an admin credential. Do not add a service account private key to client code.
 
 ## Demo modules
 
