@@ -12,10 +12,12 @@ A compact React + Vite clinic appointment demo using Firebase Authentication and
 
 Firebase web settings live in `client/.env` and are read by Vite from the root project. This web API key identifies the Firebase project; it is not an admin credential. Do not add a service account private key to client code.
 
-## Notes
+## Demo modules
 
-- Login and account creation use Firebase Authentication.
-- Appointments are written to Firestore and update live in the dashboard.
-- The doctor cards are a short catalog stored in the frontend for the demo. Appointment records persist in Firestore.
-- The current UI is patient-facing. It does not implement admin approval, clinical records, or doctor management.
-- Firebase-only implementation: the provided Supabase project reference/key are not used.
+- **Patient:** search doctors, book appointments, see their appointment list/history, and rate completed visits.
+- **Doctor:** maintain weekly availability and leave, manage their appointment status, and save diagnosis, notes, and prescription details.
+- **Admin:** view counts and all appointments, manage user role assignments, and add/remove specializations.
+
+During registration, choose Patient, Doctor, or Admin to demonstrate each module. The selected role is stored in `users/{uid}`. For a real deployment, admin role assignment must be restricted to a trusted server; this quick lab build keeps role selection available for demonstration. Doctor appointment matching uses the doctor profile's name, so register the doctor using the matching name shown in the doctor list.
+
+Appointments, users, availability, leave, consultations, reviews, and specializations are stored in Firestore. Doctor profiles and specializations use a short seed list for the demo. Firebase-only implementation: the supplied Supabase project values are not used.

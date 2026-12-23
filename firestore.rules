@@ -2,15 +2,22 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function role() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role; }
+    function admin() { return signedIn() && role() == 'admin'; }
+    function doctorFor(data) { return signedIn() && role() == 'doctor' && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name == data.doctor; }
     match /users/{uid} {
-      allow read, update: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow update: if signedIn() && (request.auth.uid == uid || admin());
       allow create: if signedIn() && request.auth.uid == uid;
     }
     match /appointments/{appointmentId} {
-      allow read: if signedIn() && (resource.data.patientUid == request.auth.uid || resource.data.doctorUid == request.auth.uid);
-      allow create: if signedIn() && request.resource.data.patientUid == request.auth.uid;
-      allow update: if signedIn() && (resource.data.patientUid == request.auth.uid || resource.data.doctorUid == request.auth.uid);
+      allow read: if admin() || (signedIn() && resource.data.patientUid == request.auth.uid) || doctorFor(resource.data);
+      allow create: if admin() || (signedIn() && request.resource.data.patientUid == request.auth.uid);
+      allow update: if admin() || (signedIn() && resource.data.patientUid == request.auth.uid) || doctorFor(resource.data);
       allow delete: if false;
+    }
+    match /{collection}/{id} {
+      allow read, write: if admin() || (signedIn() && (collection == 'availability' || collection == 'leaves' || collection == 'consultations' || collection == 'reviews' || collection == 'specializations'));
     }
     match /{document=**} { allow read, write: if false; }
   }
