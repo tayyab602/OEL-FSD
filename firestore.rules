@@ -6,7 +6,7 @@ service cloud.firestore {
     function admin() { return signedIn() && role() == 'admin'; }
     function doctorFor(data) { return signedIn() && role() == 'doctor' && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name == data.doctor; }
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow read: if signedIn() && (request.auth.uid == uid || admin() || resource.data.role == 'doctor');
       allow update: if signedIn() && (request.auth.uid == uid || admin());
       allow create: if signedIn() && request.auth.uid == uid;
     }
