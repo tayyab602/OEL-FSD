@@ -1,8 +1,11 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {collection,onSnapshot,query,updateDoc,doc,where} from 'firebase/firestore';
 import {CalendarDays,Clock3,FileText,HeartPulse,Search} from 'lucide-react';
+import {LogOut} from 'lucide-react';
+import {getAuth,signOut} from 'firebase/auth';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {nextPublishedOpening} from './availability.js';
 
 const regions=[{id:'head',label:'Head',terms:['neurology','neurolog','ent','otolaryng']},{id:'chest',label:'Chest',terms:['cardiology','cardio','pulmon','respiratory','thoracic']},{id:'stomach',label:'Stomach',terms:['gastro','digest','general surgery','internal medicine']},{id:'skin',label:'Skin',terms:['dermatology','dermatolog']},{id:'legs',label:'Legs',terms:['orthop','vascular','physiotherapy','rheumat'] }];
 
@@ -35,7 +38,7 @@ export function PatientOverview({db,user,profile,appointments,doctors=[],availab
  </main>
 }
 
-export function PatientTopbar({profile,page,onNavigate,navItems}){const name=profile.name?.trim()||'Welcome back',items=navItems||[['Overview','__overview__'],['Find doctors','__doctors__'],['Appointments','__appointments__'],['History','__history__']];return <header className="patient-topbar"><a className="patient-brand" href="#overview" onClick={e=>e.preventDefault()}><img src="/favicon.png" alt=""/><span>MediCare</span></a><nav className="patient-nav">{items.map(([label,target])=><button key={target} className={(page===target||({__overview__:'Overview',__doctors__:'Doctors',__appointments__:'Appointments',__history__:'History'}[target]===page))?'selected':''} onClick={()=>onNavigate(target)}>{label}</button>)}</nav><div className="patient-account"><span className="patient-avatar">{name[0]?.toUpperCase()||'P'}</span><span>{name}</span></div></header>}
+export function PatientTopbar({profile,page,onNavigate,navItems}){const name=profile.name?.trim()||'Welcome back',items=navItems||[['Overview','__overview__'],['Find doctors','__doctors__'],['Appointments','__appointments__'],['History','__history__']];return <header className="patient-topbar"><a className="patient-brand" href="#overview" onClick={e=>e.preventDefault()}><img src="/favicon.png" alt=""/><span>MediCare</span></a><nav className="patient-nav">{items.map(([label,target])=><button key={target} className={(page===target||({__overview__:'Overview',__doctors__:'Doctors',__appointments__:'Appointments',__history__:'History'}[target]===page))?'selected':''} onClick={()=>onNavigate(target)}>{label}</button>)}</nav><div className="patient-account"><span className="patient-avatar">{name[0]?.toUpperCase()||'P'}</span><span className="patient-account-name">{name}</span><button type="button" className="patient-signout" onClick={()=>signOut(getAuth())} aria-label="Sign out"><LogOut size={16}/><span>Sign out</span></button></div></header>}
 
 function BodyViewer({reducedMotion,onRegion}){
  const hostRef=useRef(null),[failed,setFailed]=useState(false),[loaded,setLoaded]=useState(false),[labels,setLabels]=useState({}),[hovered,setHovered]=useState('');

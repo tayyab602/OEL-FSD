@@ -2,10 +2,12 @@ import React,{useMemo,useState} from 'react';
 import {addDoc,collection,doc,getDocs,onSnapshot,query,serverTimestamp,updateDoc,where} from 'firebase/firestore';
 import {CalendarDays,Clock3,FileText,Search,Star} from 'lucide-react';
 import {PatientTopbar} from './PatientOverview.jsx';
+import {useLocation} from 'react-router-dom';
 
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-export function PatientPages({db,user,profile,page,appointments,doctors,availability,specializations,reviews,notify,onNavigate}){
+export function PatientPages({db,user,profile,page,appointments,doctors,availability,specializations,reviews,notify,onNavigate,initialBooking}){
  const [nameFilter,setNameFilter]=useState(''),[specialty,setSpecialty]=useState(''),[fee,setFee]=useState(''),[rating,setRating]=useState(''),[dateFilter,setDateFilter]=useState(''),[selected,setSelected]=useState(null),[selectedDate,setSelectedDate]=useState(''),[selectedTime,setSelectedTime]=useState(''),[reason,setReason]=useState(''),[tab,setTab]=useState('Upcoming'),[consultations,setConsultations]=useState([]),[reviewDraft,setReviewDraft]=useState(null),[busy,setBusy]=useState(false);
+ React.useEffect(()=>{if(page==='Doctors'&&initialBooking){const doctor=doctors.find(d=>d.name===initialBooking.doctor);if(doctor){setSelected(doctor);setSelectedDate(initialBooking.date||doctor.slot?.date||today());setSelectedTime(initialBooking.time||doctor.slot?.time||'')}}},[page,initialBooking,doctors]);
  React.useEffect(()=>{if(page!=='History')return onSnapshot(query(collection(db,'consultations'),where('patientUid','==',user.uid)),s=>setConsultations(s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(dateValue(b.date)-dateValue(a.date)))),e=>notify(`Could not load visit history: ${e.message}`))},[db,user.uid,page]);
  const ratings=useMemo(()=>{const map={};for(const review of reviews){if(!Number.isFinite(Number(review.rating)))continue;const key=review.doctor||review.doctorUid;if(!key)continue;(map[key]??=[]).push(Number(review.rating))}return map},[reviews]);
  const rows=useMemo(()=>doctors.map(d=>{const values=ratings[d.name]||ratings[d.id]||[];return{...d,slot:findSlot(d,availability,appointments),average:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,count:values.length}}).filter(d=>d.name?.toLowerCase().includes(nameFilter.toLowerCase())&&(!specialty||d.specialty===specialty)&&(!fee||(d.fee!==undefined&&d.fee!==null&&d.fee!==''&&Number(d.fee)<=Number(fee)))&&(!rating||d.average!==null&&d.average>=Number(rating))&&(!dateFilter||d.slot?.date===dateFilter)).sort((a,b)=>(a.slot?.stamp||Infinity)-(b.slot?.stamp||Infinity)),[doctors,availability,appointments,ratings,nameFilter,specialty,fee,rating,dateFilter]);
