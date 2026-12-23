@@ -60,6 +60,11 @@ app.get('/api/data/:collection', requireUser, async (req, res) => {
     else snap = await db.collection('users').doc(actor.uid).get().then(x => ({ docs: x.exists ? [x] : [] }));
   } else snap = await db.collection(collection).get();
   let docs = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => canAccessRecord(collection, row, actor));
+  if (collection === 'consultations' && actor.role === 'patient') {
+    const ownedAppointments = await db.collection('appointments').where('patientUid', '==', actor.uid).get();
+    const ownedIds = new Set(ownedAppointments.docs.map(item => item.id));
+    docs = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => row.appointmentId ? ownedIds.has(row.appointmentId) : row.patientUid === actor.uid);
+  }
   const allowedFilters = new Set(['role', 'patientUid', 'doctorUid', 'doctor', 'date', 'time', 'status', 'weekday', 'active']);
   for (const [field, value] of Object.entries(req.query)) {
     if (!allowedFilters.has(field) || typeof value !== 'string') return res.status(400).json({ error: 'Invalid search filter.' });
@@ -108,14 +113,24 @@ app.post('/api/data/:collection', requireUser, async (req, res) => {
   }
   if (collection === 'consultations') {
     if (actor.role !== 'doctor' || data.doctorUid !== actor.uid) return res.status(403).json({ error: 'Only the assigned doctor can record a consultation.' });
-    const appointment = await refFor('appointments', String(data.appointmentId || '')).get();
-    if (!appointment.exists || appointment.data().doctorUid !== actor.uid) return res.status(403).json({ error: 'Appointment is not assigned to this doctor.' });
+    const appointmentRef = refFor('appointments', String(data.appointmentId || ''));
+    const appointment = await appointmentRef.get();
+    if (!appointment.exists || (appointment.data().doctorUid !== actor.uid && appointment.data().doctor !== actor.name)) return res.status(403).json({ error: 'Appointment is not assigned to this doctor.' });
     const valid = z.object({ appointmentId: z.string().min(1), doctorUid: z.string().min(1), diagnosis: z.string().trim().min(1).max(300), notes: text.optional(), prescription: text.optional() }).safeParse(data);
     if (!valid.success) return res.status(400).json({ error: 'Check the consultation details and try again.' });
-    data.patientUid = appointment.data().patientUid;
-    data.patientName = appointment.data().patientName || '';
-    data.doctorName = actor.name;
-    data.date = appointment.data().date;
+    const earlier = await db.collection('consultations').where('appointmentId', '==', appointmentRef.id).where('doctorUid', '==', actor.uid).limit(1).get();
+    if (!earlier.empty) return res.status(200).json({ id: earlier.docs[0].id, ...earlier.docs[0].data(), alreadyRecorded: true });
+    const consultationRef = refFor('consultations', appointmentRef.id);
+    const result = await db.runTransaction(async transaction => {
+      const [appointmentSnapshot, consultationSnapshot] = await transaction.getAll(appointmentRef, consultationRef);
+      if (!appointmentSnapshot.exists || (appointmentSnapshot.data().doctorUid !== actor.uid && appointmentSnapshot.data().doctor !== actor.name)) throw Object.assign(new Error('Appointment is not assigned to this doctor.'), { status: 403 });
+      if (consultationSnapshot.exists) return { id: consultationSnapshot.id, ...consultationSnapshot.data(), alreadyRecorded: true };
+      const row = { ...valid.data, patientUid: appointmentSnapshot.data().patientUid, patientName: appointmentSnapshot.data().patientName || '', doctorName: actor.name, date: appointmentSnapshot.data().date, createdAt: FieldValue.serverTimestamp() };
+      transaction.create(consultationRef, row);
+      transaction.update(appointmentRef, { status: 'Completed', updatedAt: FieldValue.serverTimestamp() });
+      return { id: consultationRef.id, ...row, alreadyRecorded: false };
+    });
+    return res.status(result.alreadyRecorded ? 200 : 201).json(result);
   } else if (collection === 'reviews') {
     if (actor.role !== 'patient' || data.patientUid !== actor.uid) return res.status(403).json({ error: 'Patients may review only their own visit.' });
     const appointment = await refFor('appointments', String(data.appointmentId || '')).get();
@@ -126,6 +141,13 @@ app.post('/api/data/:collection', requireUser, async (req, res) => {
     data.doctorUid = doctor.docs[0].id;
   } else if (collection === 'availability' || collection === 'leaves') {
     if (actor.role !== 'doctor' || data.doctorUid !== actor.uid) return res.status(403).json({ error: 'Doctors may manage only their own schedule.' });
+    if (collection === 'availability') {
+      const weekday = Number(data.weekday), validTime = value => typeof value === 'string' && /^\d{2}:\d{2}$/.test(value) && Number(value.slice(0, 2)) < 24 && Number(value.slice(3)) < 60;
+      if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6 || !validTime(data.startTime) || !validTime(data.endTime) || data.startTime >= data.endTime) return res.status(400).json({ error: 'Choose a valid weekday and an end time later than the start time.' });
+      const existing = await db.collection('availability').where('doctorUid', '==', actor.uid).get();
+      if (existing.docs.some(item => String(item.data().weekday) === String(weekday) && item.data().startTime === data.startTime && item.data().endTime === data.endTime)) return res.status(409).json({ error: 'Those weekly hours are already saved.' });
+      data.weekday = String(weekday);
+    } else if (typeof data.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.date) || typeof data.reason !== 'string' || data.reason.trim().length < 1 || data.reason.length > 300) return res.status(400).json({ error: 'Enter a valid leave date and reason.' });
   } else if (collection === 'specializations') {
     if (actor.role !== 'admin') return res.status(403).json({ error: 'Only an admin can manage specializations.' });
   } else return res.status(403).json({ error: 'This resource cannot be created here.' });
